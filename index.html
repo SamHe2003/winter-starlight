@@ -13,7 +13,7 @@ body{margin:0;background:#041715;color:#fff3d4;font-family:system-ui,"PingFang S
 main{position:relative;display:grid;place-items:center;text-align:center;min-height:100vh;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#1f493e,#04211e 48%,#020e11 98%)}
 section{z-index:1;padding:24px 12px}
 header{font:12px Georgia;letter-spacing:4px;color:#e9cb91}
-svg{display:block;margin:2vh auto 3vh;width:min(68vw,310px,37vh);filter:drop-shadow(0 15px 22px #0006)}
+svg{display:block;margin:1vh auto;width:min(56vw,270px,30svh);filter:drop-shadow(0 15px 22px #0006)}
 h1{font:500 clamp(24px,6.8vw,37px)/1.5 "Songti SC",serif;letter-spacing:.08em;margin:0 0 9px}
 p{color:#cddad1;font-size:14px;letter-spacing:.08em;margin:0 0 28px}
 button{color:#1c332c;background:linear-gradient(110deg,#e5c48b,#fff1c4,#e5c48b);font:600 16px system-ui;padding:15px 32px;border:0;border-radius:32px;min-width:216px;cursor:pointer;box-shadow:0 4px 32px #e5c48b22}
@@ -24,6 +24,19 @@ button:disabled{cursor:default}
 #snow i{position:absolute;top:-10px;background:#f9e8c5;border-radius:100%;animation:fall linear infinite}
 @keyframes fall{to{transform:translate(28px,105vh)}}
 @media(prefers-reduced-motion:reduce){#snow{display:none}}
+[hidden]{display:none!important}
+#lock{margin:14px auto 0}
+#lock label{display:block;font-size:17px;color:#f5e4b8;letter-spacing:.09em}
+#hint{display:block;font-size:14px;letter-spacing:.05em;color:#d8e6de;margin:6px auto 15px}
+#date{width:245px;max-width:84vw;height:52px;border-radius:14px;
+  font:22px system-ui;letter-spacing:.34em;padding-left:.34em;text-align:center;
+  color:#ffefc4;border:1px solid #cbb789a6;background:#071b1980;outline:none}
+#date:focus{border-color:#ffe6a6;box-shadow:0 0 0 3px #ffdc9322}
+#date::placeholder{font:16px system-ui;letter-spacing:.06em;color:#dce3d0a8}
+#note{margin:9px 0 11px;min-height:20px}
+#note.warn{color:#ffd1ba}
+#open{width:245px;max-width:84vw}
+@media(max-height:565px){svg{width:110px}section{padding:10px}h1{font-size:22px}}
 </style>
 <main>
 <div id="snow"></div>
@@ -48,12 +61,17 @@ button:disabled{cursor:default}
 <rect x="134" y="83" width="33" height="23" rx="9" fill="url(#gold)"/>
 </g></svg>
 <h1>有一份圣诞礼物给你</h1>
-<p id="note" role="status">愿你今晚有个甜甜的梦</p>
-<button id="open" disabled>正在准备礼物…</button>
+<div id="lock" hidden>
+<label for="date">是在一起的那一天</label>
+<span id="hint">格式是yyyymmdd</span>
+<input id="date" type="password" inputmode="numeric" autocomplete="off" aria-describedby="hint note" enterkeyhint="go" maxlength="8" placeholder="输入 8 位密码">
+</div>
+<p id="note" role="status" aria-live="polite"></p>
+<button id="open" disabled>解锁礼物　✧</button>
 <div id="meter" hidden><div id="bar"></div></div>
 </section></main>
 <script>
-// 密钥只从网址片段读取。普通页面和错误提示均不得包含私人称呼、照片或密钥。
+// 片段只包含加密后的密钥，需输入日期才能解封。普通页面和错误提示均不得包含私人称呼、照片或密钥。
 (() => {
   const manifest = {"parts":["snow0.bin","snow1.bin","snow2.bin","snow3.bin","snow4.bin","snow5.bin"],"models":[["hand_landmarker.task","star0.bin"],["vision_wasm_internal.js","star1.bin"],["vision_wasm_internal.wasm","star2.bin"],["vision_wasm_nosimd_internal.js","star3.bin"],["vision_wasm_nosimd_internal.wasm","star4.bin"]]}
   const el = id => document.getElementById(id)
@@ -70,9 +88,9 @@ button:disabled{cursor:default}
     el('snow').append(flake)
   }
 
-  const token = location.hash.slice(1)
-  if (!/^[a-zA-Z0-9_-]{43}$/.test(token)) {
-    note.textContent = '请扫描原始二维码，或打开收到的完整链接。'
+  const match = /^#v2\.([a-zA-Z0-9_-]{102})$/.exec(location.hash)
+  if (!match) {
+    note.textContent = '请使用新版二维码或完整的礼物链接。'
     open.hidden = true
     return
   }
@@ -82,9 +100,49 @@ button:disabled{cursor:default}
     return
   }
 
-  // 每份密文由 12 字节随机 IV、密文和 16 字节认证标签组成，文件名也参与认证。
-  const raw = atob(token.replaceAll('-','+').replaceAll('_','/') + '=')
-  const key = crypto.subtle.importKey('raw',Uint8Array.from(raw,c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+  // 先验证密钥封包的认证标签，再开始请求照片。日期不会随网络请求发送。
+  const raw = atob(match[1].replaceAll('-','+').replaceAll('_','/')+'==')
+  const packet = Uint8Array.from(raw,c=>c.charCodeAt(0))
+  const input = el('date')
+  const encoder = new TextEncoder()
+  let key
+  async function unlock() {
+    if (open.disabled || key) return
+    if (!/^\d{8}$/.test(input.value)) {
+      note.className = 'warn'
+      note.textContent = '请按 yyyymmdd 输入八位数字'
+      input.focus()
+      return
+    }
+    open.disabled = true
+    input.readOnly = true
+    note.className = ''
+    note.textContent = '正在打开礼物…'
+    try {
+      const password = await crypto.subtle.importKey('raw',encoder.encode(input.value),'PBKDF2',false,['deriveKey'])
+      const wrapping = await crypto.subtle.deriveKey({
+        name:'PBKDF2',hash:'SHA-256',salt:packet.slice(0,16),iterations:600000
+      },password,{name:'AES-GCM',length:256},false,['decrypt'])
+      const contentKey = await crypto.subtle.decrypt({
+        name:'AES-GCM',iv:packet.slice(16,28),additionalData:encoder.encode('winter-starlight/v2')
+      },wrapping,packet.slice(28))
+      key = await crypto.subtle.importKey('raw',contentKey,'AES-GCM',false,['decrypt'])
+      new Uint8Array(contentKey).fill(0)
+    } catch {
+      note.className = 'warn'
+      note.textContent = '日期不对哦，再想想那一天'
+      input.value = ''
+      input.readOnly = false
+      open.disabled = false
+      input.focus()
+      return
+    }
+    input.value = ''
+    input.blur()
+    el('lock').hidden = true
+    await load()
+  }
+
   async function readPart(name) {
     const abort = new AbortController()
     const timeout = setTimeout(()=>abort.abort(),90000)
@@ -181,7 +239,12 @@ button:disabled{cursor:default}
       open.onclick = load
     }
   }
-  load()
+  el('lock').hidden = false
+  open.disabled = false
+  open.onclick = unlock
+  input.addEventListener('keydown',event=>{
+    if (event.key==='Enter') unlock()
+  })
 })()
 
 </script></html>
