@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="theme-color" content="#041715">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; connect-src 'self' blob: data:; font-src data:; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>一份圣诞礼物</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#041715;color:#fff3d4;font-family:system-ui,"PingFang SC",sans-serif}
+main{position:relative;display:grid;place-items:center;text-align:center;min-height:100vh;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#1f493e,#04211e 48%,#020e11 98%)}
+section{z-index:1;padding:24px 12px}
+header{font:12px Georgia;letter-spacing:4px;color:#e9cb91}
+svg{display:block;margin:2vh auto 3vh;width:min(68vw,310px,37vh);filter:drop-shadow(0 15px 22px #0006)}
+h1{font:500 clamp(24px,6.8vw,37px)/1.5 "Songti SC",serif;letter-spacing:.08em;margin:0 0 9px}
+p{color:#cddad1;font-size:14px;letter-spacing:.08em;margin:0 0 28px}
+button{color:#1c332c;background:linear-gradient(110deg,#e5c48b,#fff1c4,#e5c48b);font:600 16px system-ui;padding:15px 32px;border:0;border-radius:32px;min-width:216px;cursor:pointer;box-shadow:0 4px 32px #e5c48b22}
+button:disabled{cursor:default}
+#meter{width:185px;height:2px;margin:20px auto 0;background:#ffffff22;border-radius:2px}
+#bar{height:100%;background:#ffdc93;transition:width .3s;width:0}
+#snow{position:absolute;inset:0;pointer-events:none}
+#snow i{position:absolute;top:-10px;background:#f9e8c5;border-radius:100%;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(28px,105vh)}}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
+</style>
+<main>
+<div id="snow"></div>
+<section>
+<header>✧　DECEMBER 25　✧</header>
+<svg viewBox="0 0 300 260" aria-hidden="true">
+<defs>
+<linearGradient id="red" x2="1" y2="1"><stop stop-color="#e06448"/><stop offset=".6" stop-color="#b62b2b"/><stop offset="1" stop-color="#781523"/></linearGradient>
+<linearGradient id="gold"><stop stop-color="#bd783e"/><stop offset=".46" stop-color="#ffedb7"/><stop offset="1" stop-color="#cb8644"/></linearGradient>
+<path id="star" d="M0-14Q1-1 10 0Q1 1 0 14Q-1 1-10 0Q-1-1 0-14" fill="#ffecbb"/>
+</defs>
+<use href="#star" x="53" y="63"/><use href="#star" x="248" y="117"/><use href="#star" x="198" y="25"/><use href="#star" x="28" y="162"/>
+<ellipse cx="150" cy="228" rx="114" ry="11" fill="#0003"/>
+<g transform="rotate(-6 150 180)">
+<rect x="71" y="121" width="161" height="105" rx="7" fill="url(#red)"/>
+<path d="M72 129H231V153L72 144Z" fill="#620f1e" opacity=".52"/>
+<rect x="135" y="132" width="31" height="94" fill="url(#gold)"/>
+<rect x="61" y="103" width="180" height="34" rx="5" fill="url(#red)"/>
+<rect x="130" y="103" width="41" height="34" fill="url(#gold)"/>
+<path d="M151 97C35 104 96 7 151 97C261 2 217 138 151 97Z" fill="none" stroke="url(#gold)" stroke-width="13"/>
+<path d="M150 97Q125 106 105 153L99 136L84 142Q110 101 150 94M148 96Q178 97 209 158L208 133L221 138Q193 95 148 96" fill="url(#gold)"/>
+<rect x="134" y="83" width="33" height="23" rx="9" fill="url(#gold)"/>
+</g></svg>
+<h1>有一份圣诞礼物给你</h1>
+<p id="note" role="status">愿你今晚有个甜甜的梦</p>
+<button id="open" disabled>正在准备礼物…</button>
+<div id="meter" hidden><div id="bar"></div></div>
+</section></main>
+<script>
+// 密钥只从网址片段读取。普通页面和错误提示均不得包含私人称呼、照片或密钥。
+(() => {
+  const manifest = {"parts":["snow0.bin","snow1.bin","snow2.bin","snow3.bin","snow4.bin","snow5.bin"],"models":[["hand_landmarker.task","star0.bin"],["vision_wasm_internal.js","star1.bin"],["vision_wasm_internal.wasm","star2.bin"],["vision_wasm_nosimd_internal.js","star3.bin"],["vision_wasm_nosimd_internal.wasm","star4.bin"]]}
+  const el = id => document.getElementById(id)
+  const open = el('open')
+  const note = el('note')
+  for (let i=0; i<80; i++) {
+    const flake = document.createElement('i')
+    const size = 1 + Math.random()*3
+    flake.style.width = flake.style.height = size + 'px'
+    flake.style.left = Math.random()*100 + '%'
+    flake.style.opacity = 0.12 + Math.random()*0.52
+    flake.style.animationDuration = (7+Math.random()*13)+'s'
+    flake.style.animationDelay = (-Math.random()*18)+'s'
+    el('snow').append(flake)
+  }
+
+  const token = location.hash.slice(1)
+  if (!/^[a-zA-Z0-9_-]{43}$/.test(token)) {
+    note.textContent = '请扫描原始二维码，或打开收到的完整链接。'
+    open.hidden = true
+    return
+  }
+  if (!window.crypto?.subtle || !window.DecompressionStream) {
+    note.textContent = '请用新版 Safari 或 Chrome 打开完整链接。'
+    open.hidden = true
+    return
+  }
+
+  // 每份密文由 12 字节随机 IV、密文和 16 字节认证标签组成，文件名也参与认证。
+  const raw = atob(token.replaceAll('-','+').replaceAll('_','/') + '=')
+  const key = crypto.subtle.importKey('raw',Uint8Array.from(raw,c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt'])
+  async function readPart(name) {
+    const abort = new AbortController()
+    const timeout = setTimeout(()=>abort.abort(),90000)
+    try {
+      const res = await fetch(name,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'})
+      if (!res.ok) throw Error('读取失败')
+      const data = new Uint8Array(await res.arrayBuffer())
+      const aad = new TextEncoder().encode(name)
+      return await crypto.subtle.decrypt({
+        name:'AES-GCM',iv:data.subarray(0,12),additionalData:aad
+      },await key,data.subarray(12))
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  // 仅在点击手势后才下载识别资源。复用原作二进制解压逻辑，视频仍在本机处理。
+  function bindHands() {
+    const button = el('hands')
+    const label = button.innerHTML
+    let pending = false
+    async function prepare(event) {
+      event.stopImmediatePropagation()
+      if (pending) return
+      pending = true
+      button.textContent = '加载中'
+      try {
+        await Promise.all(manifest.models.map(async ([id,name])=>{
+          const target = el(id)
+          if (target.textContent) return
+          const bytes = new Uint8Array(await readPart(name))
+          const pieces = []
+          // 每个非尾块的长度为 3 的倍数，Base64 中间不会出现填充符。
+          for (let i=0;i<bytes.length;i+=24576) {
+            pieces.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))))
+          }
+          target.textContent = pieces.join('')
+        }))
+        button.removeEventListener('click',prepare,true)
+        button.innerHTML = label
+        button.click()
+      } catch {
+        button.textContent = '重试手势'
+      } finally {
+        pending = false
+      }
+    }
+    if (button) button.addEventListener('click',prepare,true)
+  }
+
+  // 最多同时读取三份，按原顺序拼接。全部通过认证后才能解压、显示礼物。
+  async function load() {
+    open.disabled = true
+    open.onclick = null
+    el('meter').hidden = false
+    note.textContent = '正在点亮星星，请稍等片刻'
+    const chunks = []
+    let completed = 0
+    let next = 0
+    let failed = false
+    async function worker() {
+      while (!failed && next < manifest.parts.length) {
+        const index = next++
+        chunks[index] = await readPart(manifest.parts[index])
+        if (failed) return
+        const percent = Math.round(++completed / manifest.parts.length * 100)
+        el('bar').style.width = percent + '%'
+        open.textContent = '准备礼物中 · ' + percent + '%'
+      }
+    }
+    try {
+      await Promise.all([worker(),worker(),worker()])
+      const stream = new Blob(chunks).stream().pipeThrough(new DecompressionStream('gzip'))
+      const html = await new Response(stream).text()
+      chunks.length = 0
+      note.textContent = '星星都到齐了，只等你啦'
+      open.textContent = '拆开礼物　✧'
+      open.disabled = false
+      el('meter').hidden = true
+      open.onclick = () => {
+        // 在同一 HTTPS 页面内启动原版，保留摄像头权限与音乐的首次交互。
+        document.open()
+        // 离线版只放行内嵌媒体。网页版还需要读取本站点的加密模型。
+        document.write(html.replace('connect-src data: blob:', "connect-src 'self' data: blob:"))
+        document.close()
+        bindHands()
+        el('sound')?.click()
+      }
+    } catch {
+      failed = true
+      note.textContent = '请检查网络和链接是否完整，再试一次。'
+      open.disabled = false
+      open.textContent = '重新加载'
+      open.onclick = load
+    }
+  }
+  load()
+})()
+
+</script></html>
